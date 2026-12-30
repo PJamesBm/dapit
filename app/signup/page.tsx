@@ -1,12 +1,15 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { signUp } from "@/app/actions/account";
 import { ActionForm, Input, Submit, Tick } from "@/components/forms";
 import { getMe } from "@/lib/auth";
+import { wake } from "@/lib/db";
 
 export const metadata = { title: "Create account" };
 export default async function SignUp() {
   if (await getMe()) redirect("/");
+  after(wake);
   return (
     <main className="page auth">
       <h1>Create your account</h1>

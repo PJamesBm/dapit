@@ -19,32 +19,61 @@ const store = ((globalThis as any).__atlas ??= {}) as { atlas?: Atlas; started?:
 
 const file = () => path.join(/* turbopackIgnore: true */ process.cwd(), "data", "cebu-places.json.gz");
 const progress = () => path.join(/* turbopackIgnore: true */ process.cwd(), "data", "progress.json");
-export const plain = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/['’`]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+const flat = (s: string) => (/^[\x00-\x7f]*$/.test(s) ? s : s.normalize("NFD").replace(/[\u0300-\u036f]/g, "")); // most names have no accents, and then this is quick
+export const plain = (s: string) => flat(s).toLowerCase().replace(/['’`]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
 const cell = (lng: number, lat: number) => `${Math.floor(lng * 100)}:${Math.floor(lat * 100)}`; // squares of about 1 km
 
+// Reading the list takes a moment. It is cut in small pieces ("yield" is a pause), so the server can answer other people in between.
+function* build(stamp: number): Generator<void, Atlas> {
+  const d = JSON.parse(gunzipSync(readFileSync(file())).toString()) as { release: string; kinds: string[]; towns: string[]; places: any[][] };
+  yield;
+  const kinds = d.kinds.map((k) => { const [basic, type] = k.split("|"); return { type: type || basic, group: groupOf(`${type}`) === "office" ? groupOf(basic) : groupOf(type), t: ` ${plain(typeLabel(type || basic))} ${basic.replace(/_/g, " ")} ` }; });
+  const every: Row[] = [], rows: Row[] = [], words = new Map<string, number>(), grid = new Map<string, Row[]>(), step = 1500;
+  for (const [i, [id, name, k, x, y, sure, address, town, phone, web]] of d.places.entries()) {
+    every.push({ id, name, ...kinds[k], lng: x / 1e5, lat: y / 1e5, sure: sure / 100, address, town: d.towns[town], phone, web, n: ` ${plain(name)} `, a: ` ${plain(`${address} ${d.towns[town]}`)} ` });
+    if (i % step === 0) yield;
+  }
+  const again = twins(every);
+  for (const [i, r] of every.entries()) {
+    if (i % step === 0) yield;
+    if (again.has(r) || misplaced(r)) continue;
+    rows.push(r);
+    for (const w of new Set((r.n + r.a).split(" "))) if (w) words.set(w, (words.get(w) ?? 0) + 1);
+    const c = cell(r.lng, r.lat); (grid.get(c) ?? grid.set(c, []).get(c)!).push(r);
+  }
+  return { rows, byId: new Map(rows.map((r) => [r.id, r])), words, grid, release: d.release, stamp };
+}
+let work: Generator<void, Atlas> | null = null;
+/** One piece of the work. True when there is nothing left to do. */
+function piece(): boolean {
+  if (!work) return true;
+  try {
+    const r = work.next();
+    if (!r.done) return false;
+    store.atlas = r.value;
+  } catch (e) { console.error("The list of places could not be read:", (e as Error).message); }
+  work = null;
+  return true;
+}
+function begin(): boolean {
+  store.checked = Date.now();
+  if (!existsSync(file())) return false;
+  const stamp = statSync(file()).mtimeMs;
+  if (store.atlas?.stamp === stamp) return false;
+  work ??= build(stamp);
+  return true;
+}
 function read(): Atlas | null {
   if (store.atlas && Date.now() - (store.checked ?? 0) < 5000) return store.atlas;
-  store.checked = Date.now();
-  if (!existsSync(file())) return store.atlas ?? null;
-  const stamp = statSync(file()).mtimeMs;
-  if (store.atlas?.stamp === stamp) return store.atlas;
-  try {
-    const d = JSON.parse(gunzipSync(readFileSync(file())).toString()) as { release: string; kinds: string[]; towns: string[]; places: any[][] };
-    const kinds = d.kinds.map((k) => { const [basic, type] = k.split("|"); return { type: type || basic, group: groupOf(`${type}`) === "office" ? groupOf(basic) : groupOf(type), t: ` ${plain(typeLabel(type || basic))} ${basic.replace(/_/g, " ")} ` }; });
-    const every: Row[] = d.places.map(([id, name, k, x, y, sure, address, town, phone, web]) => ({ id, name, ...kinds[k], lng: x / 1e5, lat: y / 1e5, sure: sure / 100, address, town: d.towns[town], phone, web, n: ` ${plain(name)} `, a: ` ${plain(`${address} ${d.towns[town]}`)} ` }));
-    const again = twins(every), rows = every.filter((r) => !again.has(r) && !misplaced(r));
-    const words = new Map<string, number>(), grid = new Map<string, Row[]>();
-    for (const r of rows) {
-      for (const w of new Set((r.n + r.a).split(" "))) if (w) words.set(w, (words.get(w) ?? 0) + 1);
-      const c = cell(r.lng, r.lat); (grid.get(c) ?? grid.set(c, []).get(c)!).push(r);
-    }
-    store.atlas = { rows, byId: new Map(rows.map((r) => [r.id, r])), words, grid, release: d.release, stamp };
-  } catch (e) { console.error("The list of places could not be read:", (e as Error).message); }
+  if (work || begin()) while (!piece()); // somebody needs the list now: finish it in one go
   return store.atlas ?? null;
 }
 
-/** Reads the list before anybody asks for it (instrumentation.ts). */
-export const warmUp = () => { read(); syncGone().catch(() => {}); };
+/** Reads the list before anybody asks for it (instrumentation.ts), piece by piece. */
+export async function warmUp() {
+  if (!store.atlas && !work) begin();
+  while (!piece()) await new Promise((r) => setTimeout(r, 1));
+}
 
 // On your own computer, Dapit downloads the places by itself the first time. Online it never does: there, the file comes with the code.
 export function atlasState(): { ready: boolean; count: number; done?: number; text?: string; error?: string; release?: string } {

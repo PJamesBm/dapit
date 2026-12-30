@@ -39,3 +39,8 @@
 
 /* Less movement: when the device asks for it, or with the switch in the account menu (see app/layout.tsx). */
 :root[data-calm="1"] :is(*, *::before, *::after) { animation-duration: 0.01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+
+/* A button that is working: the ring turns until the answer is there. */
+button[aria-busy=true] { opacity: 1; cursor: progress; }
+button[aria-busy=true]::after { content: ""; display: inline-block; width: 1em; height: 1em; margin-left: 10px; border: 2.5px solid currentColor; border-right-color: transparent; border-radius: 50%; vertical-align: -0.15em; animation: ring 0.7s linear infinite; }
+@keyframes ring { to { rotate: 1turn; } }

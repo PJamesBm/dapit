@@ -1,5 +1,5 @@
 "use client";
-import { createContext, useContext, useId, useRef, useState, useTransition, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useId, useRef, useState, useTransition, type ReactNode } from "react";
 import { Star, X } from "lucide-react";
 import { MapView, type MapHandle } from "./MapView";
 import { photoUrl } from "./ui";
@@ -14,7 +14,9 @@ const Busy = createContext(false);
 export function ActionForm({ action, children, className, onDone, confirm }: { action: (f: FormData) => Promise<Result>; children: ReactNode; className?: string; onDone?: (r: Result) => void; confirm?: string }) {
   const [result, setResult] = useState<Result>({});
   const [busy, start] = useTransition();
-  const [sure, setSure] = useState<FormData | null>(null);
+  const [sure, setSure] = useState<FormData | null>(null), [long, setLong] = useState(false);
+  // Say so when it takes a while, so nobody refreshes the page halfway.
+  useEffect(() => { if (!busy) return setLong(false); const t = setTimeout(() => setLong(true), 2000); return () => clearTimeout(t); }, [busy]);
   const run = (data: FormData) => start(async () => {
     try {
       const r = (await action(data)) ?? {};
@@ -41,13 +43,13 @@ export function ActionForm({ action, children, className, onDone, confirm }: { a
           <button type="button" className="plain" onClick={() => setSure(null)}>Cancel</button>
         </div>
       )}
-      <p className={result.error ? "said bad" : "said"} role="status">{result.error ?? result.ok ?? ""}</p>
+      <p className={result.error ? "said bad" : "said"} role="status">{busy ? (long ? "Still working. Please keep this page open." : "") : result.error ?? result.ok ?? ""}</p>
     </form>
   );
 }
 export function Submit({ children, className, name, value }: { children: ReactNode; className?: string; name?: string; value?: string }) {
   const busy = useContext(Busy);
-  return <button type="submit" className={className} name={name} value={value} disabled={busy}>{children}</button>;
+  return <button type="submit" className={className} name={name} value={value} disabled={busy} aria-busy={busy || undefined}>{children}</button>;
 }
 
 export function Field({ name, label, hint, children }: { name: string; label: string; hint?: string; children: (p: { id: string; name: string; "aria-invalid": boolean; "aria-describedby": string }) => ReactNode }) {

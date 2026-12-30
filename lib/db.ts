@@ -33,10 +33,14 @@ async function openLocal(): Promise<Db> {
 
 async function openServer(): Promise<Db> {
   const { Pool } = await import("pg");
-  const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 5 });
+  const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 5, idleTimeoutMillis: 20_000, connectionTimeoutMillis: 12_000, keepAlive: true });
   pool.on("error", (e) => console.error("Database connection dropped:", e.message));
+  // Vercel puts a quiet server to sleep. This closes the connections first, so nobody gets a dead one after it wakes up.
+  if (process.env.VERCEL) (await import("@vercel/functions")).attachDatabasePool(pool);
+  const ask = async (sql: string, params?: unknown[]) => (await pool.query(sql, params as any[])).rows as any;
   return {
-    query: async (sql, params) => (await pool.query(sql, params as any[])).rows as any,
+    // A dropped connection is tried once more, but only for questions that change nothing.
+    query: (sql, params) => ask(sql, params).catch((e) => { if (/^\s*select/i.test(sql) && /terminated|ECONNRESET|EPIPE/.test(`${e.code} ${e.message}`)) return ask(sql, params); throw e; }),
     exec: (sql) => pool.query(sql),
     tx: async (work) => {
       const c = await pool.connect();
@@ -53,15 +57,21 @@ async function openServer(): Promise<Db> {
   };
 }
 
+// A mark in the migrations table that says "the 16 starting places are in". Changed the list in favorites.ts? Make this -2, then -3.
+const PLACED = -1;
+
 async function open() {
   if (dbMissing) throw new Error("DATABASE_URL is not set. Add it in Vercel under Settings, Environment Variables.");
   const db = usesLocalDb ? await openLocal() : await openServer();
-  await db.tx(async (q, exec) => {
+  // One question first: is everything already there? Nearly always it is, and then a server that just woke up can start right away.
+  const [now] = await db.query<{ done: number; placed: boolean }>("select coalesce(max(n), 0)::int as done, coalesce(bool_or(n = $1::int), false) as placed from migrations", [PLACED])
+    .catch((e) => { if (e.code === "42P01") return [{ done: 0, placed: false }]; throw e; }); // 42P01: a new, empty database
+  if (now.done < migrations.length) await db.tx(async (q, exec) => {
     // The lock makes sure two servers starting together do not both build the tables.
     await q("select pg_advisory_xact_lock(727274)");
     await exec("create table if not exists migrations (n int primary key, at timestamptz default now())");
     const [{ done }] = await q<{ done: number }>("select coalesce(max(n), 0)::int as done from migrations");
-    for (let n = done + 1; n <= migrations.length; n++) {
+    for (let n = Math.max(0, done) + 1; n <= migrations.length; n++) {
       await exec(migrations[n - 1]);
       await q("insert into migrations (n) values ($1)", [n]);
     }
@@ -77,7 +87,10 @@ async function open() {
       writeFileSync(cleaned, "The made-up people and listings were removed. The database from before that is in the folder before-cleanup.\n");
     }
   }
-  await (await import("./favorites")).addFavorites(db.query);
+  if (!now.placed || practice) {
+    await (await import("./favorites")).addFavorites(db.query);
+    await db.query("insert into migrations (n) values ($1) on conflict do nothing", [PLACED]);
+  }
   return db;
 }
 
@@ -92,4 +105,6 @@ function connection() {
 // that is how "SQL injection" attacks happen.
 export const query: Query = async (sql, params) => (await connection()).query(sql, params);
 export const one = async <T = Row>(sql: string, params?: unknown[]) => (await query<T>(sql, params))[0] as T | undefined;
+/** Wakes the database while someone is still typing, so it is ready when they press the button. Three at once, because signing in asks three things at once. */
+export const wake = async () => { await Promise.allSettled([1, 2, 3].map(() => query("select 1"))); };
 export const transaction = async <T>(work: (q: Query) => Promise<T>) => (await connection()).tx((q) => work(q));

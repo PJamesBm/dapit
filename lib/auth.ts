@@ -17,10 +17,10 @@ export async function hashPassword(password: string) {
   const salt = randomBytes(16);
   return `scrypt:${salt.toString("base64")}:${(await derive(password, salt)).toString("base64")}`;
 }
-const decoy = hashPassword(randomBytes(12).toString("hex"));
+const decoy = `scrypt:${randomBytes(16).toString("base64")}:${randomBytes(64).toString("base64")}`; // fits no password
 export async function checkPassword(password: string, stored: string | null | undefined) {
   // With no such account, a decoy is checked anyway. Otherwise the faster answer would reveal which emails exist.
-  const [, salt, key] = (stored ?? (await decoy)).split(":");
+  const [, salt, key] = (stored ?? decoy).split(":");
   const good = Buffer.from(key, "base64");
   const same = timingSafeEqual(good, await derive(password, Buffer.from(salt, "base64")));
   return same && !!stored;
@@ -29,18 +29,33 @@ export async function checkPassword(password: string, stored: string | null | un
 /* Sessions: the browser keeps a random token in a cookie, the database keeps only its fingerprint. */
 export const fingerprint = (token: string) => createHash("sha256").update(token).digest("hex");
 
-export async function startSession(userId: string) {
+async function ticket() {
   const token = randomBytes(32).toString("base64url");
   const device = ((await headers()).get("user-agent") ?? "").slice(0, 200);
   const expires = new Date(Date.now() + DAYS * 86400_000);
-  await query("delete from sessions where expires_at < now()");
-  await query("insert into sessions (token_hash, user_id, device, expires_at) values ($1,$2,$3,$4)", [fingerprint(token), userId, device, expires.toISOString()]);
-  (await cookies()).set(COOKIE, token, {
+  if (Math.random() < 0.02) await query("delete from sessions where expires_at < now()"); // tidying up now and then is enough
+  const give = async () => (await cookies()).set(COOKIE, token, {
     httpOnly: true, // page scripts cannot read it
     sameSite: "lax", // other websites cannot use it to act as you
     secure: process.env.NODE_ENV === "production",
     path: "/", expires,
   });
+  return { hash: fingerprint(token), device, expires: expires.toISOString(), give };
+}
+export async function startSession(userId: string) {
+  const t = await ticket();
+  await query("insert into sessions (token_hash, user_id, device, expires_at) values ($1,$2,$3,$4)", [t.hash, userId, t.device, t.expires]);
+  await t.give();
+}
+/** A new account, the first line of its history and its session, all in one trip to the database. */
+export async function createAccount(name: string, email: string, username: string, passwordHash: string) {
+  const t = await ticket();
+  const u = await one<{ id: string }>(`with u as (insert into users (name, email, username, password_hash) values ($1,$2,$3,$4) returning id),
+    e as (insert into events (user_id, type, detail) select id, 'joined', '' from u),
+    s as (insert into sessions (token_hash, user_id, device, expires_at) select $5, id, $6, $7::timestamptz from u)
+    select id from u`, [name, email, username, passwordHash, t.hash, t.device, t.expires]);
+  await t.give();
+  return u!.id;
 }
 export async function endSession() {
   const jar = await cookies();
@@ -70,11 +85,12 @@ export async function needMe(back = "/") {
 
 /* Slows down guessing and spam: at most `max` tries per `minutes`. */
 export async function tooMany(key: string, max: number, minutes: number) {
-  await query("delete from rate_hits where at < now() - interval '1 day'");
-  const row = await one<{ n: number }>("select count(*)::int as n from rate_hits where key = $1 and at > now() - make_interval(mins => $2::int)", [key, minutes]);
-  if ((row?.n ?? 0) >= max) return true;
-  await query("insert into rate_hits (key) values ($1)", [key]);
-  return false;
+  if (Math.random() < 0.02) await query("delete from rate_hits where at < now() - interval '1 day'");
+  // Counts the earlier tries and writes down this one, in one trip.
+  const row = await one<{ n: number }>(`with h as (select count(*)::int as n from rate_hits where key = $1::text and at > now() - make_interval(mins => $2::int)),
+    put as (insert into rate_hits (key) select $1::text from h where h.n < $3::int)
+    select n from h`, [key, minutes, max]);
+  return (row?.n ?? 0) >= max;
 }
 export async function visitorIp() {
   return (await headers()).get("x-forwarded-for")?.split(",")[0].trim() || "local";

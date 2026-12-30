@@ -3,7 +3,7 @@ import { kmBetween } from "@/lib/geo";
 import { addLive } from "@/lib/live";
 import { buildTrip, snap, type Lang } from "@/lib/nav";
 import { reportsIn } from "@/lib/reports";
-import { findRoute, placesAlong } from "@/lib/route";
+import { findRoute, placesAlong, soon } from "@/lib/route";
 import { departures, drive, piecesOf, type Mode } from "@/lib/traffic";
 import { sign, voiceState } from "@/lib/voice";
 import { rainyAt, weatherAt } from "@/lib/weather";
@@ -26,7 +26,7 @@ export async function POST(req: Request) {
     if (!route) return Response.json({ error: "No road goes there. Try another way of travel, or move the start." }, { status: 404 });
     const steps = route.legs.flatMap((l: any) => l.steps), line: [number, number][] = steps.flatMap((s: any) => s.geometry.coordinates);
     const lngs = line.map((p) => p[0]), lats = line.map((p) => p[1]), pieces = piecesOf(steps);
-    const [{ pois, warnings }, near, live, hours] = await Promise.all([placesAlong(line), reportsIn([Math.min(...lngs) - 0.001, Math.min(...lats) - 0.001, Math.max(...lngs) + 0.001, Math.max(...lats) + 0.001]), mode === "foot" ? false : addLive(pieces, line), weather]);
+    const [{ pois, warnings }, near, live, hours] = await Promise.all([placesAlong(line), reportsIn([Math.min(...lngs) - 0.001, Math.min(...lats) - 0.001, Math.max(...lngs) + 0.001, Math.max(...lats) + 0.001]), mode === "foot" ? false : addLive(pieces, line), soon(weather, [], 1200)]);
     // Reports that are really on this road, and not on the one beside it.
     const road = near.map((r) => ({ ...r, ...snap(line, r) })).filter((r) => r.off < 40).map((r) => ({ id: r.id, kind: r.kind, at: r.along, lat: r.lat, lng: r.lng, yes: r.yes, minutes: r.minutes })).sort((x, y) => x.at - y.at);
     for (const r of road) if (r.kind !== "works") for (const p of pieces) if (p.to > r.at - 350 && p.from < r.at + 150) p.report = r.kind === "traffic" || r.kind === "crash" ? 0.3 : 0.2;

@@ -3,7 +3,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { z } from "zod";
-import { checkPassword, endSession, hashPassword, needMe, safeNext, sessionKey, startSession, tooMany, visitorIp } from "@/lib/auth";
+import { checkPassword, createAccount, endSession, hashPassword, needMe, safeNext, sessionKey, startSession, tooMany, visitorIp } from "@/lib/auth";
 import { one, query, transaction, usesLocalDb } from "@/lib/db";
 import { validId } from "@/lib/listings";
 import { canMail, sendLink } from "@/lib/mail";
@@ -33,34 +33,30 @@ export async function signUp(form: FormData): Promise<Result> {
   }).safeParse(Object.fromEntries(form));
   if (!data.success) return problems(data.error);
   if (form.get("agree") !== "on") return { error: "Please fix the marked fields.", fields: { agree: "Tick this to continue" } };
-  if (await tooMany(`signup:${await visitorIp()}`, 5, 60)) return { error: "Too many new accounts from this connection. Try again in an hour." };
-
   const { name, email, password } = data.data;
-  if (await one("select 1 from users where email = $1", [email])) return { error: "Please fix the marked fields.", fields: { email: "This email already has an account. Sign in instead." } };
+  // These three do not need each other, so they run at the same time.
+  const [busy, taken, hash] = await Promise.all([visitorIp().then((ip) => tooMany(`signup:${ip}`, 5, 60)), one("select 1 from users where email = $1", [email]), hashPassword(password)]);
+  if (busy) return { error: "Too many new accounts from this connection. Try again in an hour." };
+  if (taken) return { error: "Please fix the marked fields.", fields: { email: "This email already has an account. Sign in instead." } };
   const base = name.normalize("NFD").toLowerCase().replace(/[^a-z0-9]+/g, "").slice(0, 16) || "user";
-  const hash = await hashPassword(password);
   let id = "";
   for (let i = 0; i < 6 && !id; i++) {
     const handle = i || base.length < 3 || !username.safeParse(base).success ? `${base.replace(/^(admin|support|help|dapit|moderator|staff|deleted)/, "user")}${Math.floor(1000 + Math.random() * 9000)}` : base;
-    try {
-      const u = await one<{ id: string }>("insert into users (name, email, username, password_hash) values ($1,$2,$3,$4) returning id", [name, email, handle, hash]);
-      id = u!.id;
-    } catch (e) { if (!isDuplicate(e)) throw e; }
+    try { id = await createAccount(name, email, handle, hash); }
+    catch (e) { if (!isDuplicate(e)) throw e; }
   }
   if (!id) return { error: "Could not create the account. Please try again." };
   // On your own PC, the first account becomes the admin. Online you do that yourself with "npm run make-admin".
   if (usesLocalDb) await query("update users set role = 'admin' where id = $1 and (select count(*) from users) = 1", [id]);
-  await addEvent(id, "joined");
   if (canMail) after(() => sendLink("confirm", id, email).catch((e) => console.error("Email failed:", e.message)));
-  await startSession(id);
   redirect("/settings?welcome=1");
 }
 
 export async function signIn(form: FormData): Promise<Result> {
   const email = String(form.get("email") ?? "").trim().toLowerCase(), password = String(form.get("password") ?? "");
   if (!email || !password || password.length > 200) return { error: "Enter your email and password." };
-  if ((await tooMany(`login:${await visitorIp()}`, 30, 15)) || (await tooMany(`login:${email}`, 8, 15))) return { error: "Too many tries. Wait 15 minutes and try again." };
-  const u = await one("select id, password_hash, status from users where email = $1", [email]);
+  const ip = await visitorIp(), [many, here, u] = await Promise.all([tooMany(`login:${ip}`, 30, 15), tooMany(`login:${email}`, 8, 15), one("select id, password_hash, status from users where email = $1", [email])]);
+  if (many || here) return { error: "Too many tries. Wait 15 minutes and try again." };
   if (!(await checkPassword(password, u?.password_hash))) return { error: "That email and password do not match." };
   if (u!.status !== "active") return { error: "This account is suspended because of confirmed reports." };
   await startSession(u!.id);

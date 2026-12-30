@@ -13,12 +13,14 @@ export const agent = () => ({ "User-Agent": `${site.name}/0.3 (${process.env.CON
 // This hands out one-second slots in the database, so it also works when many servers run at once.
 export async function waitTurn(key: string) {
   for (let i = 0; i < 6; i++) {
-    const busy = await one("select 1 from rate_hits where key = $1 and at > now() - interval '1 second'", [key]);
-    if (!busy) { await query("insert into rate_hits (key) values ($1)", [key]); return; }
+    if (await one("insert into rate_hits (key) select $1::text where not exists (select 1 from rate_hits where key = $1::text and at > now() - interval '1 second') returning 1 as ok", [key])) return;
     await new Promise((r) => setTimeout(r, 400 + Math.random() * 500));
   }
   throw new Error("busy");
 }
+
+/** The answer, or `other` when it fails or takes too long. */
+export const soon = <T>(work: Promise<T>, other: T, ms: number) => Promise.race([work.catch(() => other), new Promise<T>((r) => setTimeout(() => r(other), ms))]);
 
 export async function findRoute(from: Point, to: Point, mode: Mode) {
   await waitTurn("router");
@@ -70,7 +72,8 @@ export async function placesAlong(line: [number, number][]) {
   const box: [number, number, number, number] = [Math.min(...lngs) - pad, Math.min(...lats) - pad, Math.max(...lngs) + pad, Math.max(...lats) + pad];
   const [tiles, ours, notes] = await Promise.all([
     // If a tile fails, the directions still work: they just mention fewer landmarks.
-    Promise.all([...want.values()].map(([x, y]) => tile(x, y).catch(() => [] as Poi[]))),
+    // After 2.5 seconds it goes on with the ones that did arrive.
+    Promise.all([...want.values()].map(([x, y]) => soon(tile(x, y), [] as Poi[], 2500))),
     // Restaurants people added to Dapit can be landmarks too. Made-up samples cannot: they are not really there.
     query<{ title: string; kind: string; lat: number; lng: number }>("select title, kind, pub_lat as lat, pub_lng as lng from listings where kind in ('eat','spot') and status = 'active' and source <> 'sample' and not approx and pub_lat between $1::float8 and $2::float8 and pub_lng between $3::float8 and $4::float8 limit 400", [box[1], box[3], box[0], box[2]]),
     notesIn(box),

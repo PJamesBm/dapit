@@ -56,5 +56,6 @@ export async function addFavorites(q: Query) {
   // "do nothing" keeps your changes: if an admin removed one of these, it stays removed.
   await q(`insert into listings (kind, source, price_unit, source_ref, title, description, area, lat, lng, pub_lat, pub_lng, attrs) values ${rows.join(",")} on conflict (source_ref) do nothing`, params);
   // Databases from before there were photos get them now. A photo you chose yourself is left alone.
-  for (const id of Object.keys(photos)) await q("update listings set attrs = attrs || jsonb_build_object('photo', $2::jsonb) where source_ref = $1 and source = 'curated' and not (attrs ? 'photo')", [`wiki:${id}`, JSON.stringify(photoOf(id))]);
+  await q(`update listings l set attrs = l.attrs || jsonb_build_object('photo', p.value) from jsonb_each($1::jsonb) p
+    where l.source_ref = p.key and l.source = 'curated' and not (l.attrs ? 'photo')`, [JSON.stringify(Object.fromEntries(Object.keys(photos).map((id) => [`wiki:${id}`, photoOf(id)])))]);
 }

@@ -1,15 +1,17 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { signIn } from "@/app/actions/account";
 import { ActionForm, Input, Submit } from "@/components/forms";
 import { getMe, safeNext } from "@/lib/auth";
-import { practice } from "@/lib/db";
+import { practice, wake } from "@/lib/db";
 import { samplePassword } from "@/lib/samples";
 
 export const metadata = { title: "Sign in" };
 export default async function Login({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
   const next = safeNext((await searchParams).next);
   if (await getMe()) redirect(next);
+  after(wake);
   const demo = [["ana", "Ana, a student with saved places"], ["maria", "Maria, a landlady"], ["tala", "Tala, an employer"], ["admin", "Admin, who handles reports"]];
   return (
     <main className="page auth">

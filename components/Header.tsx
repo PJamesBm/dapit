@@ -21,9 +21,9 @@ export function Header({ me, apk }: { me: Me | null; apk?: string }) {
   useEffect(() => {
     if (!me) return;
     const check = () => { if (!document.hidden) fetch("/api/unread").then((r) => r.json()).then((d) => { setUnread(d.n); setNotices(d.notices); }).catch(() => {}); };
-    check();
-    const t = setInterval(check, 20_000);
-    return () => clearInterval(t);
+    check(); document.addEventListener("visibilitychange", check);
+    const t = setInterval(check, 60_000);
+    return () => { clearInterval(t); document.removeEventListener("visibilitychange", check); };
   }, [me, path]);
   // A new page: the wheels turn for a moment, as if the jeepney drives you there.
   useEffect(() => { setMenu(false); setHelp(false); if (first.current) { first.current = false; return; } setGoing(true); const t = setTimeout(() => setGoing(false), 900); return () => clearTimeout(t); }, [path]);
