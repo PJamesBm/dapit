@@ -1,0 +1,31 @@
+# Downloads every place in Cebu on GitHub's own computers and puts the file in this repository.
+# To get newer places: open the Actions tab, choose "Get the places of Cebu", and press "Run workflow".
+name: Get the places of Cebu
+on:
+  workflow_dispatch:
+  push:
+    paths: [".github/workflows/places.yml"]
+permissions:
+  contents: write
+jobs:
+  places:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts
+      - run: npm run places
+      - name: Is the list complete?
+        run: |
+          size=$(stat -c %s data/cebu-places.json.gz); echo "$size bytes"
+          test "$size" -gt 500000
+      - name: Save it
+        run: |
+          git config user.name "PJamesBm"
+          git config user.email "313271761+PJamesBm@users.noreply.github.com"
+          git add data/cebu-places.json.gz
+          git diff --cached --quiet || git commit -m "Get the newest places of Cebu"
+          git push

@@ -1,0 +1,17 @@
+node_modules
+.next
+.data
+.data-practice
+.env*
+!.env.example
+*.tsbuildinfo
+next-env.d.ts
+public/maplibre
+.DS_Store
+data/progress.json
+data/voice
+
+# The key of the Android app. Never upload it (ANDROID.md).
+*.keystore
+*.jks
+signing-key-info.txt

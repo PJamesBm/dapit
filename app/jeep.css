@@ -1,0 +1,73 @@
+/* THE JEEPNEY: Dapit's menu.
+   You get on a jeepney and say where you want to go. Here every window is a button, the side is where you type,
+   and the headlight listens. It is made of a few plain boxes, so it stays sharp on every screen. */
+
+.dock { --hood: 48px; --pane: 66px; --gap: 5px; position: sticky; z-index: 24; top: -44px; background: #fff; }
+.jeep { position: relative; width: var(--col); margin-left: 24px; padding: 12px 0 14px; }
+
+/* On other pages it stands on a road, from one side of the screen to the other. On the map, the map has the roads. */
+.dock:not(.onmap)::after { content: ""; display: block; height: 12px; margin-top: -7px; background: linear-gradient(var(--ink), var(--ink)); background: repeating-linear-gradient(90deg, var(--yellow) 0 22px, #0000 22px 44px) 0 50% / auto 2px repeat-x var(--ink); }
+.dock.onmap { position: fixed; top: 0; left: 0; background: none; pointer-events: none; } .dock.onmap .jeep > *, .dock.onmap dialog { pointer-events: auto; }
+body:has(.on-live, .on-demo, .on-done) .dock { display: none; }
+
+/* The roof carries the name, like the sign on every jeepney, and Help */
+.roof { position: relative; display: flex; align-items: flex-end; gap: 8px; height: 44px; margin-right: calc(var(--hood) - 14px); padding: 0 0 9px 18px; } .roof::after { content: ""; position: absolute; left: -7px; right: 0; bottom: 0; height: 10px; border-radius: 6px 8px 2px 2px; background: var(--ink); }
+.word, .helpsign { display: flex; align-items: center; height: 35px; border: 2px solid var(--ink); border-bottom: 0; border-radius: 10px 10px 0 0; background: #fff; color: var(--ink); text-decoration: none; }
+.word { padding: 0 12px 3px 10px; font-size: 1.72rem; font-weight: 760; letter-spacing: -0.065em; line-height: 1; } .word { gap: 7px; } .word .mark { flex: none; margin-top: 3px; } .word i { display: inline-block; width: 0.24em; height: 0.24em; margin-left: 0.07em; border-radius: 50%; background: var(--yellow); box-shadow: 0 0 0 1.5px var(--ink); } .word em { margin: 5px -4px 0 0; padding: 3px 7px; border-radius: 7px; background: var(--yellow); font-size: 0.76rem; font-weight: 700; line-height: 1.1; font-style: normal; letter-spacing: 0; }
+.helpsign { gap: 6px; height: 31px; padding: 0 12px; font-weight: 700; font-size: 0.93rem; } .helpsign:hover, .word:hover { background: var(--pale); }
+
+/* The windows */
+.cabin { position: relative; display: flex; gap: var(--gap); height: calc(var(--pane) + 8px); margin-right: var(--hood); padding: 7px 0 1px 9px; } .cabin::before { content: ""; position: absolute; inset: 0; background: var(--yellow); clip-path: polygon(0 0, calc(100% - 20px) 0, 100% 100%, 0 100%); }
+.cabin nav { position: relative; flex: 1; display: flex; gap: var(--gap); }
+.cabin nav a, .who { position: relative; display: grid; justify-items: center; align-content: center; gap: 4px; height: var(--pane); padding: 0 5px; border: 0; border-radius: 9px; background: var(--ink); color: #fff; text-decoration: none; font-size: 0.86rem; font-weight: 650; line-height: 1; white-space: nowrap; } .cabin nav a { flex: 1 1 auto; } 
+.cabin nav a:hover, .who:hover { background: #3b3b39; } .cabin nav a[aria-current], .cabin nav a[aria-current]:hover { background: #fff; color: var(--ink); } .cabin a:focus-visible, .who:focus-visible, .word:focus-visible, .helpsign:focus-visible { outline: 3px solid #fff; outline-offset: -5px; }
+.cabin .count { position: absolute; top: 5px; right: 7px; }
+/* The windshield is you, the driver. It leans back a little. */
+.account { position: relative; flex: none; width: 74px; } .who { width: 100%; padding-right: 12px; background: none; isolation: isolate; } .who::before { content: ""; position: absolute; z-index: -1; inset: 0; border-radius: 9px; background: var(--ink); clip-path: polygon(0 0, calc(100% - 20px) 0, calc(100% - 3px) 100%, 0 100%); } .who:hover { background: none; } .who:hover::before { background: #3b3b39; } .who .avatar { box-shadow: 0 0 0 2px #ffffff40; } .account .count { top: 4px; right: 16px; }
+.menu { position: absolute; z-index: 6; right: 0; top: calc(100% + 6px); width: 262px; padding: 14px 20px; background: #fff; color: var(--ink); border-radius: 22px; box-shadow: var(--lift); display: grid; transform-origin: 80% 0; } .menu a, .menu .link { display: flex; align-items: center; gap: 8px; padding: 8px 0; text-decoration: none; min-height: 46px; font-weight: 600; text-align: left; } .menu a:hover, .menu .link:hover { text-decoration: underline; } .menu p:first-child { padding-bottom: 10px; border-bottom: 1px solid var(--line); } .menu .count { position: static; }
+
+/* The side, the hood and the bumper */
+.side { position: relative; height: 22px; border-radius: 0 16px 6px 9px; background: linear-gradient(#fff, #fff) 0 100% / 100% 4px no-repeat var(--yellow); background-position: 0 calc(100% - 5px); }
+.side::before { content: ""; position: absolute; left: -4px; bottom: 5px; width: 6px; height: 11px; border-radius: 3px; background: #d6281e; } .side::after { content: ""; position: absolute; right: -9px; bottom: 0; width: 14px; height: 9px; border-radius: 3px 6px 6px 3px; background: #a9acb0; }
+.full .side { height: 74px; border-radius: 0 26px 8px 9px; }
+.wheel { position: absolute; z-index: 2; bottom: 0; width: 34px; height: 34px; border: 7px solid var(--ink); border-radius: 50%; background: conic-gradient(#8f9296 0 12%, #e9e9e6 0 25%, #8f9296 0 37%, #e9e9e6 0 50%, #8f9296 0 62%, #e9e9e6 0 75%, #8f9296 0 87%, #e9e9e6 0); pointer-events: none !important; } .wheel.w1 { left: 64px; } .wheel.w2 { right: 64px; }
+.onmap .jeep { filter: drop-shadow(0 3px 9px #0000003d); } .onmap .jeep:has(.console > :not(.ask)) { filter: none; }
+
+/* Say where you want to go */
+.console { position: relative; height: 100%; } .ask { position: relative; display: flex; align-items: center; gap: 8px; height: 100%; padding: 7px 10px 12px 9px; }
+.ask label { flex: 1; display: flex; align-items: center; height: 54px; padding: 0 5px 0 17px; border-radius: 17px; background: #fff; } .ask label:focus-within { box-shadow: 0 0 0 3px var(--ink); }
+.ask input { flex: 1; height: 100%; min-height: 0 !important; padding: 0 !important; border: 0 !important; background: none !important; outline: none; font-size: 1.14rem; font-weight: 550; } .ask input::placeholder { color: #676764; opacity: 1; } .ask input::-webkit-search-cancel-button { display: none; } .ask label .icon { flex: none; }
+.ask .mic { flex: none; width: 56px; height: 56px; background: radial-gradient(#fff 50%, #ffeeb0) !important; border: 5px solid var(--ink); color: var(--ink); } .ask .mic:hover { background: #fff !important; } .ask .mic[aria-pressed=true] { background: #fff !important; box-shadow: 0 0 0 4px #fff, 0 0 34px 16px #fff3bf; }
+
+/* Help */
+.helpbox { width: min(520px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); padding: 0; border-radius: 28px; font-weight: 400; } .helpbox > div { display: grid; gap: 16px; padding: 22px 24px 26px; } .helpbox header { display: flex; justify-content: space-between; align-items: center; } .helpbox h2 { margin: 0; font-size: 1.7rem; letter-spacing: -0.035em; }
+.helpbox li a { display: flex; align-items: center; gap: 16px; padding: 9px 10px; margin: 0 -10px; border-radius: 18px; text-decoration: none; } .helpbox li a:hover { background: var(--pale); } .helpbox li a > span:last-child { display: grid; line-height: 1.35; } .helpbox li b { font-size: 1.12rem; } .helpbox li small { font-size: 1rem; color: var(--soft); }
+.pane { flex: none; display: grid; place-items: center; width: 54px; height: 54px; border-radius: 10px; background: var(--ink); color: #fff; }
+.speaktip { display: flex; align-items: center; gap: 14px; padding: 13px 18px; border-radius: 18px; background: var(--pale); font-weight: 550; line-height: 1.35; } .speaktip svg { flex: none; } .easier .switch { min-height: 56px; font-size: 1.08rem; font-weight: 650; }
+
+.getapp { min-height: 52px; background: var(--yellow); border-color: var(--yellow); color: var(--ink); } .getapp:hover:not(:disabled) { background: #ffdc55; border-color: #ffdc55; }
+
+/* The beta note: road works */
+.betabox { width: min(460px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); padding: 0; border-radius: 28px; overflow: auto; font-weight: 400; animation: open 0.3s var(--ease); } .betabox::backdrop { background: #141414b3; }
+.works { display: block; height: 22px; background: repeating-linear-gradient(-45deg, var(--ink) 0 20px, var(--yellow) 20px 40px); } .betabox > div { display: grid; justify-items: center; gap: 13px; padding: 24px 28px 28px; text-align: center; line-height: 1.45; } .betabox h2 { margin: 0; font-size: 1.85rem; letter-spacing: -0.04em; }
+.betabox ul { display: grid; gap: 7px; padding: 15px 18px 15px 36px; border-radius: 18px; background: var(--wash); text-align: left; list-style: disc; } .betabox .btn { width: 100%; min-height: 56px; margin-top: 4px; border-radius: 28px; font-size: 1.1rem; } .betabox .btn:focus-visible { outline-offset: 3px; border-radius: 28px; }
+
+/* It drives in when you open Dapit, and moves off when you go somewhere. */
+.jeep { animation: arrive 0.95s cubic-bezier(0.16, 0.9, 0.3, 1.06) backwards; } .wheel { animation: spin 0.95s cubic-bezier(0.16, 0.9, 0.3, 1); }
+.jeep.going { animation: pulloff 0.8s var(--ease); } .going .wheel { animation: spin2 0.8s var(--ease); }
+@keyframes arrive { from { transform: translateX(-115%); } } @keyframes spin { from { rotate: -900deg; } } @keyframes spin2 { from { rotate: -540deg; } }
+@keyframes pulloff { 0% { transform: none; } 25% { transform: translateX(-3px) rotate(-0.7deg); } 60% { transform: translateX(9px) rotate(0.3deg); } }
+
+@media (max-width: 820px) {
+  .dock { --hood: 26px; --pane: 58px; --gap: 4px; top: -40px; } .dock.onmap { right: 0; }
+  .jeep { width: auto; max-width: 520px; margin: 0 14px 0 10px; padding: 8px 0 10px; } .roof { height: 40px; padding-left: 10px; margin-right: 14px; } .word { font-size: 1.5rem; height: 32px; padding-inline: 8px 10px; gap: 5px; } .word .mark { width: 22px; height: 22px; } .helpsign { height: 29px; padding: 0 10px; }
+  .cabin { padding: 6px 0 1px 6px; } .cabin nav a, .who { font-size: 0.78rem; padding: 0 3px; gap: 3px; border-radius: 8px; } .cabin svg { width: 22px; height: 22px; } .account { width: 60px; } .who { padding-right: 9px; } .who::before, .cabin::before { --x: 14px; } .account .count { right: 8px; } .cabin .count { top: 3px; right: 3px; min-width: 17px; font-size: 0.7rem; padding: 1px 4px; }
+  .side { height: 18px; } .full .side { height: 68px; border-radius: 0 22px 8px 8px; } .ask { gap: 6px; padding: 6px 6px 11px 6px; } .ask label { height: 51px; padding-left: 14px; border-radius: 15px; } .ask .mic { width: 52px; height: 52px; border-width: 4px; } .ask input { font-size: max(16px, 1.04rem); }
+  .wheel { width: 28px; height: 28px; border-width: 6px; } .wheel.w1 { left: 44px; } .wheel.w2 { right: 48px; } .menu { right: -10px; }
+  body:has(.chatpage.open) .dock { display: none; }
+}
+@media (max-width: 370px) { .cabin nav a, .who { font-size: 0.72rem; padding: 0 1px; } .account { width: 54px; } }
+
+/* Bigger letters. Sizes in "rem" follow the first line, so this one rule changes the whole site. */
+[data-big="1"] { font-size: 118%; } [data-big="1"] .dock { --pane: 74px; } [data-big="1"] { --jeep: 236px; } [data-big="1"] .cabin nav a, [data-big="1"] .who { font-size: 15px; } [data-big="1"] .word { font-size: 28px; }
+@media (max-width: 820px) { [data-big="1"] { --jeep: 200px; } [data-big="1"] .dock { --pane: 66px; } [data-big="1"] .cabin nav a, [data-big="1"] .who { font-size: 13px; letter-spacing: -0.02em; } [data-big="1"] .word { font-size: 24px; } }
