@@ -55,16 +55,8 @@ Add where everyone starts, and Dapit finds places that are fair for all of you. 
 
 ## Put it online
 
-1. **GitHub.** Create an empty repository, then in the terminal:
-   ```
-   git init
-   git add .
-   git commit -m "First version of Dapit"
-   git branch -M main
-   git remote add origin https://github.com/YOUR-NAME/YOUR-REPO.git
-   git push -u origin main
-   ```
-2. **Database.** Create a free Postgres database, for example at neon.com, and copy its connection address. Use the "pooled" one if you are offered a choice. It starts with `postgresql://`.
+1. **GitHub.** Done: the code is in the private repository `PJamesBm/dapit`.
+2. **Database.** Create a free Postgres database, for example at neon.com, and copy its connection address. Use the "pooled" one if you are offered a choice. It starts with `postgresql://`. Choose Singapore as the region: `vercel.json` runs Dapit there too, close to Cebu.
 3. **Vercel.** Choose Add New, Project, and pick the repository. Before you press Deploy, open Environment Variables and add:
    - `DATABASE_URL`: the address from step 2
    - `CONTACT_EMAIL`: your email, which the free map search service asks for
@@ -73,11 +65,10 @@ Add where everyone starts, and Dapit finds places that are fair for all of you. 
    - `RESEND_API_KEY` and `MAIL_FROM` (optional): turns on "Forgot password" and email confirmation. Get the key at resend.com. You need your own domain name there to email everyone, not only yourself
 4. Check that `data/cebu-places.json.gz` is in your repository. The live site cannot download it by itself. If it is missing, open the Actions tab on GitHub, choose "Get the places of Cebu", and press "Run workflow". (Or run `npm run places` on your PC, then commit and push.)
 5. Press Deploy. The tables are created on the first visit. The online site starts with the 16 real Cebu places, the big list, and no made-up people.
-6. **Make yourself admin.** Create your account on the live site. Then, on your PC, copy `.env.example` to `.env.local`, paste the same `DATABASE_URL` in it, and run:
+6. **Make yourself admin.** Create your account on the live site. Then open your project on neon.com, choose SQL Editor, paste this with your own email (small letters), and press Run:
    ```
-   npm run make-admin -- you@email.com
+   update users set role = 'admin' where email = 'you@email.com';
    ```
-   Clear `DATABASE_URL` in `.env.local` afterwards, or `npm run dev` will change the live data.
 
 Never upload `.env.local`. It holds the key to your database. `.gitignore` already keeps it out.
 
